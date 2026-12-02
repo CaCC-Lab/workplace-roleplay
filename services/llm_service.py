@@ -68,6 +68,14 @@ class LLMService:
         self.models = {}
         self.default_temperature = self.config.DEFAULT_TEMPERATURE
 
+    @classmethod
+    def resolve_deprecated_gemini_model(cls, model_name: str) -> str:
+        """提供終了した Gemini モデルを移行先に置き換える。"""
+        gemini_name = model_name.removeprefix("gemini/")
+        if gemini_name in cls.DEPRECATED_MODELS or gemini_name.startswith(cls.DEPRECATED_MODEL_PREFIXES):
+            return DEFAULT_GEMINI_MODEL
+        return model_name
+
     def create_gemini_llm(self, model_name: str = DEFAULT_GEMINI_MODEL) -> ChatGoogleGenerativeAI:
         """
         LangChainのGemini Chat modelインスタンス生成
@@ -81,9 +89,9 @@ class LLMService:
         """
         try:
             # 廃止されたモデルの場合は代替モデルに置き換え
-            if model_name in self.DEPRECATED_MODELS or model_name.startswith(self.DEPRECATED_MODEL_PREFIXES):
-                original_model = model_name
-                model_name = DEFAULT_GEMINI_MODEL
+            original_model = model_name
+            model_name = self.resolve_deprecated_gemini_model(model_name)
+            if model_name != original_model:
                 print(f"Model '{original_model}' is deprecated. Using '{model_name}' instead.")
 
             # APIキーマネージャーからキーを取得

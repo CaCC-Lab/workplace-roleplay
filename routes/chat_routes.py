@@ -88,7 +88,14 @@ def handle_chat() -> Response:
     if not ok:
         raise ValidationError(msg_err or "メッセージが無効です", field="message")
 
-    model_name = resolve_model("chat", data.get("model"))
+    selected_model = data.get("model")
+    model_name = resolve_model("chat", selected_model)
+
+    if not (selected_model or "").strip():
+        # サーバー設定の旧モデルには、雑談開始時と同じ移行先を使う。
+        from services.llm_service import LLMService
+
+        model_name = LLMService.resolve_deprecated_gemini_model(model_name)
 
     # モデル名の検証
     if not SecurityUtils.validate_model_name(model_name):
