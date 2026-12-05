@@ -9,6 +9,26 @@ from unittest.mock import MagicMock, patch
 class TestHandleChat:
     """POST /api/chat のテスト"""
 
+    @pytest.mark.parametrize("setting", ["CHAT_MODEL", "DEFAULT_MODEL"])
+    def test_設定済みの旧固定版で雑談を開始して返信できる(self, csrf_client, monkeypatch, setting):
+        from langchain_core.messages import AIMessage
+
+        from utils.gemini_models import DEFAULT_GEMINI_MODEL
+
+        monkeypatch.delenv("CHAT_MODEL", raising=False)
+        monkeypatch.setenv(setting, "gemini/gemini-2.0-flash-001")
+
+        with patch("services.llm_service.ChatGoogleGenerativeAI") as gemini:
+            gemini.return_value.invoke.return_value = AIMessage(content="こんにちは")
+
+            started = csrf_client.post("/api/start_chat", json={"partner_type": "colleague"})
+            reply = csrf_client.post("/api/chat", json={"message": "こんにちは"})
+
+        assert started.status_code == 200
+        assert reply.status_code == 200
+        assert reply.json["response"] == "こんにちは"
+        assert [call.kwargs["model"] for call in gemini.call_args_list] == [DEFAULT_GEMINI_MODEL] * 2
+
     def test_チャットAPIが正常に応答を返す(self, csrf_client):
         """チャットセッション初期化済みの状態でメッセージを送信"""
         with csrf_client.session_transaction() as sess:
